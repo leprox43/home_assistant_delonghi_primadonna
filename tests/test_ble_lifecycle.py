@@ -621,11 +621,19 @@ async def test_failed_statistics_attempt_is_throttled():
     device.get_statistics = failed_statistics
     device._last_stats_request = 0.0
 
+    async def no_sleep(_delay):
+        return None
+
+    original_sleep = device_module.asyncio.sleep
+    device_module.asyncio.sleep = no_sleep
     before = time.monotonic()
-    await device.update_statistics()
+    try:
+        await device.update_statistics()
+    finally:
+        device_module.asyncio.sleep = original_sleep
     after = time.monotonic()
 
-    assert calls == [(100, 10)]
+    assert calls[0] == (100, 10)
     assert before <= device._last_stats_request <= after
 
     device.schedule_statistics_update()

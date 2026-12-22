@@ -275,6 +275,27 @@ class DeviceSwitches:
         self.auto_start: bool | None = None
 
 
+# How long a statistics (0xA2) reply is awaited. The machine answers in
+# about 200 ms when it answers at all; the generic 10 s only made a range it
+# never answers hold the BLE lock for that long.
+STATISTICS_REPLY_TIMEOUT = 3
+
+# (first id, count) of each statistics range, in the order they are read
+STATISTICS_RANGES = (
+    (100, 10),
+    # Extended maintenance counters. Kept at 110 as on master: 110-119
+    # covers 111, the milk cleaning counter that sensor.py actually reads.
+    (110, 10),
+    # Coffee beverage totals (3000-3009)
+    (3000, 10),
+    # Cold milk, choco and tea statistics (3017=cold milk, 3021=choco,
+    # 3025=tea)
+    (3017, 10),
+    # Optional additional coffee totals (3077 is combined with 3000 for
+    # total coffee)
+    (3077, 4),
+)
+
 # Longest frame the machine accepts in one write; see send_command
 MAX_WRITE_LENGTH = 20
 
@@ -425,6 +446,8 @@ class DelongiPrimadonna:
         self._last_beverage_trigger: int | None = None
         self.statistics: dict[int, int | float] = {}
         self._last_stats_request = 0.0
+        # True once a monitor frame has told us whether the machine is on
+        self._monitor_received = False
         self._stats_lock = asyncio.Lock()
         self._switches_raw: int | None = None
         # Last value read for each parameter id (0x95 / 0xD2 answers)
@@ -1039,6 +1062,15 @@ class DelongiPrimadonna:
     ) -> None:
         """Apply parsed monitor data to device state."""
         # Power state
+        if (
+            self._monitor_received
+            and not self.switches.is_on
+            and monitor_data.status > 0
+        ):
+            # Woke up: read the statistics now rather than after the
+            # throttle of a read made while it was off
+            self._last_stats_request = 0.0
+        self._monitor_received = True
         self.switches.is_on = monitor_data.status > 0
 
         # Dispensing: steam (5), milk preparation (10), hot water (11) and
@@ -1339,7 +1371,9 @@ class DelongiPrimadonna:
         message = [int(x, 16) for x in command.split(' ')]
         await self.send_command(message)
 
-    async def send_command(self, message, retries=3) -> bool:
+    async def send_command(
+        self, message, retries=3, reply_timeout=10
+    ) -> bool:
         """Send a command and report whether a reply arrived.
 
         Correlation is only exact for statistics (0xA2), which are matched
@@ -1349,6 +1383,8 @@ class DelongiPrimadonna:
         only meaningful for 0xA2; ``get_statistics`` is its sole consumer.
         Do not treat True as an acknowledgement for other commands without
         adding per-answer-id correlation first (see PR #255).
+
+        ``reply_timeout`` is how long the reply is awaited, in seconds.
 
         A "busy" answer (0xE1) is not a reply: the command is resent after
         a short pause, within the same attempts as a failed write.
@@ -1413,11 +1449,17 @@ class DelongiPrimadonna:
                         try:
                             await asyncio.wait_for(
                                 self._response_event.wait(),
-                                timeout=10,
+                                timeout=reply_timeout,
                             )
                             response_received = True
                         except asyncio.TimeoutError:
-                            _LOGGER.warning(
+                            # A statistics range the machine does not answer
+                            # is routine; update_statistics reports a cycle
+                            # without any reply
+                            _LOGGER.log(
+                                logging.DEBUG
+                                if message_to_send[2] == 0xA2
+                                else logging.WARNING,
                                 'Timeout waiting for a reply to the %s '
                                 'command: %s',
                                 describe_command(message_to_send),
@@ -1546,6 +1588,16 @@ class DelongiPrimadonna:
             return
 
         async with self._stats_lock:
+            # A machine in standby does not answer most ranges and its
+            # counters cannot change, so after one read (which is made
+            # when none has been yet) wait until it is on again.
+            if (
+                self._monitor_received
+                and not self.switches.is_on
+                and self.statistics
+            ):
+                return
+
             current_time = time.monotonic()
             # Attempt statistics polling at most once every 60 seconds,
             # including failed attempts, to avoid repeated BLE retries.
@@ -1553,35 +1605,19 @@ class DelongiPrimadonna:
                 return
 
             self._last_stats_request = current_time
-            # Start sparse statistics sequence at parameter 100
-            if not await self.get_statistics(100, 10):
-                return
-            await asyncio.sleep(0.3)
+            answered = 0
+            for start_index, count in STATISTICS_RANGES:
+                # A range that is not answered is skipped, not fatal
+                if await self.get_statistics(start_index, count):
+                    answered += 1
+                await asyncio.sleep(0.3)
 
-            # Extended maintenance counters. Kept at 110 as on master:
-            # 110-119 covers 111, the milk cleaning counter that
-            # sensor.py actually reads. The PR moved the start to 111
-            # without explanation, which drops 110 and gains nothing.
-            if not await self.get_statistics(110, 10):
-                return
-            await asyncio.sleep(0.3)
-
-            # Coffee beverage totals (3000-3009)
-            if not await self.get_statistics(3000, 10):
-                return
-            await asyncio.sleep(0.3)
-
-            # Request cold milk, choco and tea statistics
-            # Covers: 3017-3026 (3017=cold milk, 3021=choco, 3025=tea)
-            if not await self.get_statistics(3017, 10):
-                return
-            await asyncio.sleep(0.3)
-
-            # Request optional additional coffee totals range
-            # Covers: 3077-3080 (3077 is combined with 3000 for total coffee)
-            if not await self.get_statistics(3077, 4):
-                return
-            await asyncio.sleep(0.3)
+            if not answered:
+                _LOGGER.warning(
+                    'The machine answered none of the %d statistics '
+                    'requests',
+                    len(STATISTICS_RANGES),
+                )
 
     async def get_statistics(self, start_index: int, count: int) -> bool:
         """Get statistics from the machine"""
@@ -1590,4 +1626,6 @@ class DelongiPrimadonna:
         message[5] = start_index & 0xFF
         message[6] = count
 
-        return await self.send_command(message)
+        return await self.send_command(
+            message, reply_timeout=STATISTICS_REPLY_TIMEOUT
+        )

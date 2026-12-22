@@ -14,8 +14,10 @@ sys.path.append(
 )
 
 import delonghi_primadonna.device as device_module  # noqa: E402
-from delonghi_primadonna.const import BYTES_STATISTICS_COMMAND  # noqa: E402
+from delonghi_primadonna.const import (BYTES_POWER,  # noqa: E402
+                                       BYTES_STATISTICS_COMMAND)
 from delonghi_primadonna.device import DelongiPrimadonna  # noqa: E402
+from delonghi_primadonna.device import parse_monitor_data  # noqa: E402
 
 CONFIG = {
     "mac": "00:11:22:33:44:55",
@@ -365,19 +367,147 @@ async def test_cancellation_clears_pending_response_state():
     assert device._expected_statistics_start is None
 
 
-async def test_failed_first_range_aborts_statistics_batch():
-    device = make_device()
+async def no_sleep(_delay):
+    return None
+
+
+async def run_statistics_update(device, answers):
+    """Run update_statistics, answering each range per ``answers``."""
     calls = []
 
-    async def failed_statistics(start_index, count):
+    async def get_statistics(start_index, count):
         calls.append((start_index, count))
-        return False
+        return answers(start_index)
 
-    device.get_statistics = failed_statistics
+    device.get_statistics = get_statistics
+    original_sleep = device_module.asyncio.sleep
+    device_module.asyncio.sleep = no_sleep
+    try:
+        await device.update_statistics()
+    finally:
+        device_module.asyncio.sleep = original_sleep
+    return calls
 
-    await device.update_statistics()
 
-    assert calls == [(100, 10)]
+ALL_RANGES = [(100, 10), (110, 10), (3000, 10), (3017, 10), (3077, 4)]
+
+
+async def test_failed_range_does_not_abort_statistics_batch():
+    device = make_device()
+
+    calls = await run_statistics_update(device, lambda start: False)
+
+    assert calls == ALL_RANGES
+
+
+async def test_timed_out_range_is_skipped_quietly(caplog):
+    device = make_device()
+
+    with caplog.at_level("DEBUG"):
+        calls = await run_statistics_update(
+            device, lambda start: start != 3017
+        )
+
+    assert calls == ALL_RANGES
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+async def test_no_reply_at_all_warns_once(caplog):
+    device = make_device()
+
+    with caplog.at_level("DEBUG"):
+        await run_statistics_update(device, lambda start: False)
+
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+
+
+async def test_standby_machine_is_read_once_then_left_alone():
+    device = make_device()
+    device._monitor_received = True
+    device.switches.is_on = False
+
+    # Nothing read yet: one full read even in standby
+    calls = await run_statistics_update(device, lambda start: True)
+    assert calls == ALL_RANGES
+
+    device.statistics[100] = 1
+    device._last_stats_request = 0.0
+    calls = await run_statistics_update(device, lambda start: True)
+    assert calls == []
+
+
+async def test_unknown_machine_state_is_polled():
+    device = make_device()
+    device.statistics[100] = 1
+    assert not device._monitor_received
+
+    calls = await run_statistics_update(device, lambda start: True)
+
+    assert calls == ALL_RANGES
+
+
+async def test_waking_up_lifts_the_statistics_throttle():
+    device = make_device()
+    off = bytes([0xD0, 0x12, 0x75, 0x0F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                 0, 0, 0, 0])
+    on = bytearray(off)
+    on[9] = 7
+    device._handle_monitor_data(parse_monitor_data(off), 0x75, off)
+    device._last_stats_request = device_module.time.monotonic()
+
+    device._handle_monitor_data(parse_monitor_data(off), 0x75, off)
+    assert device._last_stats_request != 0.0
+
+    device._handle_monitor_data(parse_monitor_data(bytes(on)), 0x75,
+                                bytes(on))
+    assert device._last_stats_request == 0.0
+
+
+async def test_statistics_use_a_short_reply_timeout():
+    device = make_device()
+    seen = []
+
+    async def send_command(message, retries=3, reply_timeout=10):
+        seen.append(reply_timeout)
+        return True
+
+    device.send_command = send_command
+    await device.get_statistics(100, 10)
+
+    assert seen == [device_module.STATISTICS_REPLY_TIMEOUT]
+    assert device_module.STATISTICS_REPLY_TIMEOUT < 10
+
+
+async def test_statistics_timeout_is_debug_other_commands_warn(caplog):
+    original_wait_for = device_module.asyncio.wait_for
+    timeouts = []
+
+    async def immediate_timeout(awaitable, timeout):
+        timeouts.append(timeout)
+        close = getattr(awaitable, "close", None)
+        if close is not None:
+            close()
+        raise asyncio.TimeoutError
+
+    device_module.asyncio.wait_for = immediate_timeout
+    try:
+        device = make_device()
+        device._client = FakeClient()
+        device._connect = fake_connect
+        with caplog.at_level("DEBUG"):
+            await device.send_command(
+                statistics_message(), retries=1, reply_timeout=3
+            )
+            assert not [r for r in caplog.records
+                        if r.levelname == "WARNING"]
+            await device.send_command(list(BYTES_POWER), retries=1)
+    finally:
+        device_module.asyncio.wait_for = original_wait_for
+
+    assert timeouts == [3, 10]
+    assert len([r for r in caplog.records
+                if r.levelname == "WARNING"]) == 1
 
 
 async def test_statistics_polling_starts_second_block_at_110():
