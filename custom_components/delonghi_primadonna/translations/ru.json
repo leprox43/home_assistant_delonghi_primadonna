@@ -148,7 +148,7 @@
           "heating": "Нагрев",
           "washing": "Мойка",
           "ready": "Готово",
-          "brewing": "Приготовление",
+          "machine_error": "Ошибка машины",
           "rinsing": "Ополаскивание",
           "preparing": "Подготовка",
           "delivering_hot_water": "Подача горячей воды",

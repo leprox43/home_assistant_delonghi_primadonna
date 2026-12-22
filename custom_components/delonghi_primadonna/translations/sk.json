@@ -147,7 +147,7 @@
           "heating": "Zohrievanie",
           "washing": "Umývanie",
           "ready": "Pripravený",
-          "brewing": "Príprava kávy",
+          "machine_error": "Chyba stroja",
           "rinsing": "Oplachovanie",
           "preparing": "Pripravuje sa",
           "delivering_hot_water": "Dodáva sa horúca voda",

@@ -148,7 +148,7 @@
           "heating": "Chauffage",
           "washing": "Lavage",
           "ready": "Prêt",
-          "brewing": "Préparation du café",
+          "machine_error": "Erreur de la machine",
           "rinsing": "Rinçage",
           "preparing": "Préparation",
           "delivering_hot_water": "Distribution d'eau chaude",

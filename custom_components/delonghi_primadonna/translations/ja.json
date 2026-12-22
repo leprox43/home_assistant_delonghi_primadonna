@@ -148,7 +148,7 @@
           "heating": "加熱中",
           "washing": "洗浄中",
           "ready": "準備完了",
-          "brewing": "抽出中",
+          "machine_error": "マシンエラー",
           "rinsing": "すすぎ中",
           "preparing": "準備中",
           "delivering_hot_water": "お湯の吐出中",

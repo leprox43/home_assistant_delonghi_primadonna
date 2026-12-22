@@ -110,7 +110,9 @@ MACHINE_STATUS = {
     # 96 s steam dispense with a full progress curve in byte 11. Mapping this
     # to "ready" made the sensor report an idle machine while steam ran.
     5: "delivering_steam",
-    6: "brewing",
+    # Not "brewing": the app lists state 6 among its error states
+    # (AbstractC2443e UNKNOWN_ALARM) and stops the brewing screen on it.
+    6: "machine_error",
     7: "ready",  # v2 Ready
     8: "rinsing",
     10: "preparing",

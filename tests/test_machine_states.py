@@ -73,12 +73,23 @@ async def test_coffee_and_milk_delivery_states():
     assert status_for(17) == "delivering_milk"
 
 
+async def test_status_6_is_an_error_not_brewing():
+    """The app treats state 6 as an abnormal stop, never as a brew."""
+    assert status_for(6) == "machine_error"
+
+    device = DelongiPrimadonna(CONFIG, None)
+    packet = monitor_v2(6)
+    device._handle_monitor_data(parse_monitor_data(packet), 0x75, packet)
+    assert device.is_dispensing is False
+
+
 async def run_tests():
     await test_measured_states()
     await test_off_and_heating_are_not_reported_as_ready()
     await test_status_2_is_shutting_down_not_washing()
     await test_ready_still_reports_ready()
     await test_coffee_and_milk_delivery_states()
+    await test_status_6_is_an_error_not_brewing()
     print("[SUCCESS] Machine states verified.")
 
 

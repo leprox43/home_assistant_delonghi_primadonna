@@ -148,7 +148,7 @@
           "heating": "Fűtés",
           "washing": "Mosás",
           "ready": "Kész",
-          "brewing": "Főzés",
+          "machine_error": "Géphiba",
           "rinsing": "Öblítés",
           "preparing": "Előkészítés",
           "delivering_hot_water": "Forró víz adagolása",

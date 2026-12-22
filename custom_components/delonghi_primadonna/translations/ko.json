@@ -148,7 +148,7 @@
           "heating": "가열 중",
           "washing": "세척 중",
           "ready": "준비 완료",
-          "brewing": "추출 중",
+          "machine_error": "기계 오류",
           "rinsing": "헹굼 중",
           "preparing": "준비 중",
           "delivering_hot_water": "온수 추출 중",

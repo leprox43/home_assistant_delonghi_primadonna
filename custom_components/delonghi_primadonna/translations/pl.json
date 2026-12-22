@@ -148,7 +148,7 @@
           "heating": "Nagrzewanie",
           "washing": "Mycie",
           "ready": "Gotowy",
-          "brewing": "Zaparzanie",
+          "machine_error": "Błąd ekspresu",
           "rinsing": "Płukanie",
           "preparing": "Przygotowywanie",
           "delivering_hot_water": "Wydawanie gorącej wody",

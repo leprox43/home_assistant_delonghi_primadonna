@@ -151,7 +151,7 @@
                     "washing": "Washing",
                     "shutting_down": "Shutting down",
                     "ready": "Ready",
-                    "brewing": "Brewing",
+                    "machine_error": "Machine error",
                     "rinsing": "Rinsing",
                     "preparing": "Preparing",
                     "delivering_hot_water": "Delivering Hot Water",

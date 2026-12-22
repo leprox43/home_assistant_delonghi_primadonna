@@ -148,7 +148,7 @@
           "heating": "加热中",
           "washing": "清洗中",
           "ready": "准备就绪",
-          "brewing": "冲泡中",
+          "machine_error": "机器错误",
           "rinsing": "冲洗中",
           "preparing": "准备中",
           "delivering_hot_water": "出热水中",
