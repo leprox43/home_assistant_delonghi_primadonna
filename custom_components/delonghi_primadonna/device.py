@@ -39,7 +39,8 @@ from .const import (ALARM_BITS_IGNORED_BY_APP, ALARM_BITS_MAINTENANCE,
                     ESPRESSO2_OFF, ESPRESSO2_ON, ESPRESSO_OFF, ESPRESSO_ON,
                     HOTWATER_OFF, HOTWATER_ON, LONG_OFF, LONG_ON,
                     MACHINE_STATUS, NAME_CHARACTERISTIC, NOZZLE_STATE,
-                    PARAM_SWITCHES, START_COFFEE, STEAM_OFF, STEAM_ON,
+                    PARAM_AUTO_POWER_OFF, PARAM_SWITCHES, PARAM_WATER_HARDNESS,
+                    PARAM_WATER_TEMPERATURE, START_COFFEE, STEAM_OFF, STEAM_ON,
                     SWITCH_BIT_CUP_LIGHT, SWITCH_BIT_ENERGY_SAVE,
                     SWITCH_BIT_SOUNDS, WATER_SHORTAGE, WATER_TANK_DETACHED)
 from .machine_switch import MachineSwitch, is_switch_set, parse_switches
@@ -49,6 +50,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # Seconds between two status requests (0x75), see #287.
 STATUS_UPDATE_INTERVAL = 25
+# Seconds between two reads of the settings parameters.
+SETTINGS_INTERVAL = 300
 # Longest a status request may take before it is abandoned, so a BLE call
 # that never returns cannot block every later poll.
 STATUS_UPDATE_TIMEOUT = 20
@@ -190,6 +193,21 @@ def parse_parameters(data: bytes) -> dict[int, int]:
         )
         for index in range(count)
     }
+
+
+def build_parameter_read(start: int, count: int) -> list[int]:
+    """Build a read request for ``count`` consecutive parameters.
+
+    Same layout as the app's r0() (C2442d): 0x95 for up to 4 parameters,
+    0xA1 for 5-10, both answered with 0x95. The CRC bytes are zeros and
+    are filled in by send_command.
+    """
+    count = min(count, 10)
+    return [
+        0x0d, 0x08, 0x95 if count <= 4 else 0xA1,
+        0x0f if start < 1000 else 0xF0,
+        (start >> 8) & 0xFF, start & 0xFF, count, 0x00, 0x00,
+    ]
 
 
 class BeverageEntityFeature(IntFlag):
@@ -399,6 +417,7 @@ class DelongiPrimadonna:
         self._switches_raw: int | None = None
         # Last value read for each parameter id (0x95 / 0xD2 answers)
         self.parameters: dict[int, int] = {}
+        self._last_settings_request = 0.0
         self._last_switches_request = 0.0
         self._statistics_task: asyncio.Task | None = None
         self._status_task: asyncio.Task | None = None
@@ -712,6 +731,30 @@ class DelongiPrimadonna:
             return
         self._last_switches_request = current_time
         await self.send_command(BYTES_LOAD_SWITCHES.copy())
+
+    async def update_settings(self) -> None:
+        """Read back water hardness, temperature and auto power-off.
+
+        The selects for these were write-only, so a change made on the
+        machine never reached Home Assistant. 0x32 is read on its own and
+        0x3d-0x3f together, which also refreshes the switches carried by
+        0x3f. Throttled like update_switches.
+        """
+        current_time = time.monotonic()
+        if current_time - self._last_settings_request < SETTINGS_INTERVAL:
+            return
+        self._last_settings_request = current_time
+        try:
+            await self.send_command(
+                build_parameter_read(PARAM_WATER_HARDNESS, 1)
+            )
+            await self.send_command(
+                build_parameter_read(PARAM_WATER_TEMPERATURE, 3)
+            )
+        except asyncio.CancelledError:
+            # Interrupted before it finished: let the next poll retry
+            self._last_settings_request = 0.0
+            raise
 
     async def _event_trigger(self, value):
         """
@@ -1116,6 +1159,7 @@ class DelongiPrimadonna:
             if self.active_profile_id is None:
                 self.active_profile_id = 1
             self._profiles_loaded = True
+            await self.update_settings()
 
     async def set_time(self, dt: datetime) -> None:
         """Set device clock from provided datetime."""
@@ -1147,18 +1191,21 @@ class DelongiPrimadonna:
         """Set auto power off time."""
         message = copy.deepcopy(BYTES_AUTOPOWEROFF_COMMAND)
         message[9] = power_off_interval
+        self.parameters[PARAM_AUTO_POWER_OFF] = power_off_interval
         await self.send_command(message)
 
     async def set_water_hardness(self, hardness_level) -> None:
         """Set water hardness"""
         message = copy.deepcopy(BYTES_WATER_HARDNESS_COMMAND)
         message[9] = hardness_level
+        self.parameters[PARAM_WATER_HARDNESS] = hardness_level
         await self.send_command(message)
 
     async def set_water_temperature(self, temperature_level) -> None:
         """Set water temperature"""
         message = copy.deepcopy(BYTES_WATER_TEMPERATURE_COMMAND)
         message[9] = temperature_level
+        self.parameters[PARAM_WATER_TEMPERATURE] = temperature_level
         await self.send_command(message)
 
     async def common_command(self, command: str) -> None:

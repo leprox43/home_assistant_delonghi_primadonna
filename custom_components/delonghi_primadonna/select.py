@@ -11,7 +11,9 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .base_entity import DelonghiDeviceEntity
-from .const import BEVERAGE_NONE, DOMAIN, POWER_OFF_OPTIONS
+from .const import (BEVERAGE_NONE, DOMAIN, PARAM_AUTO_POWER_OFF,
+                    PARAM_WATER_HARDNESS, PARAM_WATER_TEMPERATURE,
+                    POWER_OFF_OPTIONS)
 from .device import BeverageEntityFeature, DelongiPrimadonna
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,6 +37,37 @@ async def async_setup_entry(
         ]
     )
     return True
+
+
+class SettingsBackedSelect:
+    """Select whose value is a device parameter that can be read back.
+
+    The option shown is the one the machine last reported (or the one
+    just written), so a change made on the machine itself reaches Home
+    Assistant. Until a value is known it falls back to the restored state.
+    """
+
+    _param_id: int
+
+    async def async_update(self) -> None:
+        """Refresh the settings parameters from the device."""
+        if self.device.connected:
+            await self.device.update_settings()
+
+    def _option_for(self, value: int) -> str | None:
+        """Return the option for a parameter value, None if unknown."""
+        options = self._attr_options
+        return options[value] if 0 <= value < len(options) else None
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the option read from the device, else the last known."""
+        value = self.device.parameters.get(self._param_id)
+        if value is not None:
+            option = self._option_for(value)
+            if option is not None:
+                return option
+        return self._attr_current_option
 
 
 class ProfileSelect(DelonghiDeviceEntity, SelectEntity, RestoreEntity):
@@ -106,12 +139,15 @@ class BeverageSelect(DelonghiDeviceEntity, SelectEntity, RestoreEntity):
         self.hass.async_create_task(self.device.beverage_start(option))
 
 
-class EnergySaveModeSelect(DelonghiDeviceEntity, SelectEntity, RestoreEntity):
+class EnergySaveModeSelect(
+    SettingsBackedSelect, DelonghiDeviceEntity, SelectEntity, RestoreEntity
+):
     """Energy save mode management"""
 
     _attr_options = list(POWER_OFF_OPTIONS.keys())
     _attr_current_option = list(POWER_OFF_OPTIONS.keys())[3]
     _attr_translation_key = 'energy_save_mode'
+    _param_id = PARAM_AUTO_POWER_OFF
     _attr_icon = 'mdi:power-plug-off'
 
     @property
@@ -133,12 +169,15 @@ class EnergySaveModeSelect(DelonghiDeviceEntity, SelectEntity, RestoreEntity):
         self._attr_current_option = option
 
 
-class WaterHardnessSelect(DelonghiDeviceEntity, SelectEntity, RestoreEntity):
+class WaterHardnessSelect(
+    SettingsBackedSelect, DelonghiDeviceEntity, SelectEntity, RestoreEntity
+):
     """Water hardness management"""
 
     _attr_options = ['Soft', 'Medium', 'Hard', 'Very Hard']
     _attr_current_option = 'Soft'
     _attr_translation_key = 'water_hardness'
+    _param_id = PARAM_WATER_HARDNESS
     _attr_icon = 'mdi:water'
 
     async def async_added_to_hass(self) -> None:
@@ -161,13 +200,14 @@ class WaterHardnessSelect(DelonghiDeviceEntity, SelectEntity, RestoreEntity):
 
 
 class WaterTemperatureSelect(
-    DelonghiDeviceEntity, SelectEntity, RestoreEntity
+    SettingsBackedSelect, DelonghiDeviceEntity, SelectEntity, RestoreEntity
 ):
     """Water temperature management"""
 
     _attr_options = ['Low', 'Medium', 'High', 'Highest']
     _attr_current_option = 'Low'
     _attr_translation_key = 'water_temperature'
+    _param_id = PARAM_WATER_TEMPERATURE
     _attr_icon = 'mdi:thermometer'
     _attr_supported_features: BeverageEntityFeature = BeverageEntityFeature(1)
 

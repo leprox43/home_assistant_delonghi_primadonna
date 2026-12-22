@@ -249,6 +249,12 @@ BYTES_LOAD_SWITCHES = [
     0x01, 0x00, 0x00
 ]
 
+# Other settings parameters, written by the BYTES_*_COMMAND above and read
+# back with the same 0x95 request (APK v4.9.6, MachineSettings screens)
+PARAM_WATER_HARDNESS = 0x32  # 0-3, shown by the app as value + 1
+PARAM_WATER_TEMPERATURE = 0x3D  # 0-3
+PARAM_AUTO_POWER_OFF = 0x3E  # index of POWER_OFF_OPTIONS, 0-4
+
 # Bit layout of the settings parameter 0x3f
 SWITCH_BIT_SOUNDS = 0x04
 SWITCH_BIT_CUP_LIGHT = 0x08
