@@ -46,6 +46,8 @@ from .const import (ALARM_BITS_IGNORED_BY_APP, ALARM_BITS_MAINTENANCE,
                     SWITCH_BIT_SOUNDS, WATER_SHORTAGE, WATER_TANK_DETACHED)
 from .machine_switch import MachineSwitch, is_switch_set, parse_switches
 from .model import get_machine_model
+from .recipe_data import (RecipeChecksums, RecipeRange, parse_recipe_checksums,
+                          parse_recipe_quantities, parse_recipe_ranges)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -428,6 +430,13 @@ class DelongiPrimadonna:
         # Last value read for each parameter id (0x95 / 0xD2 answers)
         self.parameters: dict[int, int] = {}
         self._last_settings_request = 0.0
+        # Recipe data as the machine reports it (0xA3 / 0xA6 / 0xB0). Not
+        # used by any entity yet; see recipe_data.py.
+        self.recipe_checksums: RecipeChecksums | None = None
+        # (profile id, beverage id) -> {tag: value}
+        self.recipe_quantities: dict[tuple[int, int], dict[int, int]] = {}
+        # beverage id -> {tag: RecipeRange}
+        self.recipe_ranges: dict[int, dict[int, RecipeRange]] = {}
         self._last_switches_request = 0.0
         self._statistics_task: asyncio.Task | None = None
         self._status_task: asyncio.Task | None = None
@@ -928,6 +937,8 @@ class DelongiPrimadonna:
             self._handle_parameter_data(value)
         elif answer_id in (0x83, 0x90, 0xE2):
             self._check_acknowledgement(answer_id, value)
+        elif answer_id in (0xA3, 0xA6, 0xB0):
+            self._handle_recipe_data(answer_id, value)
 
         if (
             answer_id == 0xE1
@@ -961,6 +972,33 @@ class DelongiPrimadonna:
             await self._event_trigger(value)
 
         self._device_status = hex_value
+
+    def _handle_recipe_data(self, answer_id: int, value: bytes) -> None:
+        """Keep the recipe answers (0xA3, 0xA6, 0xB0) and log them."""
+        if answer_id == 0xA3:
+            checksums = parse_recipe_checksums(value)
+            if checksums is not None:
+                self.recipe_checksums = checksums
+                _LOGGER.debug('Recipe checksums: %s', checksums)
+        elif answer_id == 0xA6:
+            quantities = parse_recipe_quantities(value)
+            if quantities is not None:
+                profile, beverage, tags = quantities
+                self.recipe_quantities[(profile, beverage)] = tags
+                _LOGGER.debug(
+                    'Recipe quantities, profile %d beverage %d: %s',
+                    profile, beverage,
+                    {f'0x{tag:02x}': val for tag, val in tags.items()},
+                )
+        else:
+            ranges = parse_recipe_ranges(value)
+            if ranges is not None:
+                beverage, tags = ranges
+                self.recipe_ranges[beverage] = tags
+                _LOGGER.debug(
+                    'Recipe ranges, beverage %d: %s', beverage,
+                    {f'0x{tag:02x}': r for tag, r in tags.items()},
+                )
 
     def _check_acknowledgement(self, answer_id: int, value: bytes) -> None:
         """Log a warning when the machine reports that it refused a command.
