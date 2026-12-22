@@ -153,6 +153,8 @@
           "preparing": "Preparazione",
           "delivering_hot_water": "Erogazione acqua calda",
           "delivering_steam": "Erogazione vapore",
+          "delivering_coffee": "Erogazione caffè",
+          "delivering_milk": "Erogazione latte",
           "changing_filter": "Sostituzione filtro",
           "cleaning_milk_spout": "Pulizia beccuccio latte",
           "descaling": "Decalcificazione"

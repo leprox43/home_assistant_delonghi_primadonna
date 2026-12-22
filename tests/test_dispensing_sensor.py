@@ -76,6 +76,16 @@ async def test_milk_and_hot_water_states_count_as_dispensing():
     assert device.is_dispensing is True
 
 
+async def test_coffee_and_milk_delivery_count_as_dispensing():
+    """States 16/17 are the app's coffee and milk delivery screens."""
+    device = make_device()
+
+    for state, sub_status in ((16, 2), (16, 4), (17, 1), (17, 2), (17, 3)):
+        apply(device, state, sub_status, 30)
+        assert device.is_dispensing is True, (state, sub_status)
+        assert device.dispensing_percentage == 30
+
+
 async def test_steam_counts_maintenance_does_not():
     """Steam (5) is a dispense; descaling, milk cleaning, filter are not.
 
@@ -116,6 +126,7 @@ async def run_tests():
     await test_percentage_is_parsed_from_byte_11()
     await test_ready_with_progress_counts_as_dispensing()
     await test_milk_and_hot_water_states_count_as_dispensing()
+    await test_coffee_and_milk_delivery_count_as_dispensing()
     await test_steam_counts_maintenance_does_not()
     await test_percentage_is_cleared_when_idle()
     await test_sensor_reflects_the_device()

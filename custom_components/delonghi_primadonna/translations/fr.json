@@ -153,6 +153,8 @@
           "preparing": "Préparation",
           "delivering_hot_water": "Distribution d'eau chaude",
           "delivering_steam": "Distribution de vapeur",
+          "delivering_coffee": "Distribution du café",
+          "delivering_milk": "Distribution du lait",
           "changing_filter": "Changement de filtre",
           "cleaning_milk_spout": "Nettoyage de la buse à lait",
           "descaling": "Détartrage"

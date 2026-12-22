@@ -153,6 +153,8 @@
           "preparing": "Przygotowywanie",
           "delivering_hot_water": "Wydawanie gorącej wody",
           "delivering_steam": "Wydawanie pary",
+          "delivering_coffee": "Podawanie kawy",
+          "delivering_milk": "Podawanie mleka",
           "changing_filter": "Wymiana filtra",
           "cleaning_milk_spout": "Czyszczenie dyszy mleka",
           "descaling": "Odkamienianie"

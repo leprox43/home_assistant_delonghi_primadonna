@@ -152,6 +152,8 @@
           "preparing": "Pripravuje sa",
           "delivering_hot_water": "Dodáva sa horúca voda",
           "delivering_steam": "Dodáva sa para",
+          "delivering_coffee": "Podávanie kávy",
+          "delivering_milk": "Podávanie mlieka",
           "changing_filter": "Výmena filtra",
           "cleaning_milk_spout": "Čistenie trysky na mlieko",
           "descaling": "Odvápňovanie"

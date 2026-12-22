@@ -156,6 +156,8 @@
           "preparing": "Vorbereitung",
           "delivering_hot_water": "Heißwasserausgabe",
           "delivering_steam": "Dampfausgabe",
+          "delivering_coffee": "Kaffee wird ausgegeben",
+          "delivering_milk": "Milch wird ausgegeben",
           "changing_filter": "Filterwechsel",
           "cleaning_milk_spout": "Milchauslauf reinigen",
           "descaling": "Entkalken"

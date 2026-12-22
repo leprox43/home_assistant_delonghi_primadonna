@@ -153,6 +153,8 @@
           "preparing": "Előkészítés",
           "delivering_hot_water": "Forró víz adagolása",
           "delivering_steam": "Gőz adagolása",
+          "delivering_coffee": "Kávé adagolása",
+          "delivering_milk": "Tej adagolása",
           "changing_filter": "Szűrőcsere",
           "cleaning_milk_spout": "Tejkifolyó tisztítása",
           "descaling": "Vízkőtelenítés"

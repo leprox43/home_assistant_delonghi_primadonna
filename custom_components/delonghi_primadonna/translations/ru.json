@@ -153,6 +153,8 @@
           "preparing": "Подготовка",
           "delivering_hot_water": "Подача горячей воды",
           "delivering_steam": "Подача пара",
+          "delivering_coffee": "Подача кофе",
+          "delivering_milk": "Подача молока",
           "changing_filter": "Замена фильтра",
           "cleaning_milk_spout": "Очистка насадки для молока",
           "descaling": "Очистка от накипи"

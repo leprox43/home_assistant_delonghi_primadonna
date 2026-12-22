@@ -153,6 +153,8 @@
           "preparing": "准备中",
           "delivering_hot_water": "出热水中",
           "delivering_steam": "出蒸汽中",
+          "delivering_coffee": "正在输出咖啡",
+          "delivering_milk": "正在输出牛奶",
           "changing_filter": "更换滤芯中",
           "cleaning_milk_spout": "清洗牛奶出口",
           "descaling": "除垢"

@@ -153,6 +153,8 @@
           "preparing": "準備中",
           "delivering_hot_water": "お湯の吐出中",
           "delivering_steam": "スチーム吐出中",
+          "delivering_coffee": "コーヒー抽出中",
+          "delivering_milk": "ミルク供給中",
           "changing_filter": "フィルター交換中",
           "cleaning_milk_spout": "ミルク排出口のクリーニング",
           "descaling": "スケール除去"

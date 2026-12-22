@@ -119,6 +119,11 @@ MACHINE_STATUS = {
     # Rinse cycle after confirming a filter change. The machine treats this
     # as its own program, not a phase of descaling.
     14: "changing_filter",
+    # Coffee and milk delivery of the app's brewing screen
+    # (BrewBeveragesViewModel VIEW_C13_PREPARING_STATUS_16_x / 17_x in
+    # APK v4.9.6): 16 with sub-states 2 and 4, 17 with sub-states 1-3.
+    16: "delivering_coffee",
+    17: "delivering_milk",
 }
 
 """

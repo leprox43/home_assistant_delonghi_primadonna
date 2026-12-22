@@ -67,11 +67,18 @@ async def test_ready_still_reports_ready():
     assert status_for(7) == "ready"
 
 
+async def test_coffee_and_milk_delivery_states():
+    """States 16 and 17 are the app's coffee and milk delivery screens."""
+    assert status_for(16) == "delivering_coffee"
+    assert status_for(17) == "delivering_milk"
+
+
 async def run_tests():
     await test_measured_states()
     await test_off_and_heating_are_not_reported_as_ready()
     await test_status_2_is_shutting_down_not_washing()
     await test_ready_still_reports_ready()
+    await test_coffee_and_milk_delivery_states()
     print("[SUCCESS] Machine states verified.")
 
 
