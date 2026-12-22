@@ -67,6 +67,25 @@ async def test_ready_with_progress_counts_as_dispensing():
     assert device.is_dispensing is False
 
 
+async def test_finished_drink_is_not_dispensing():
+    """Sub-state 13 is the app's "dispensing complete"; 14 ends a drink.
+
+    Both come with 100 % progress, so the progress counter alone would
+    keep the sensor on after the drink.
+    """
+    device = make_device()
+
+    for sub_status in (13, 14):
+        apply(device, 7, sub_status, 100)
+        assert device.is_dispensing is False, sub_status
+        assert device.dispensing_percentage == 0
+
+    # The dispensing sub-states of the app still count
+    for sub_status in (4, 7, 8, 11):
+        apply(device, 7, sub_status, 50)
+        assert device.is_dispensing is True, sub_status
+
+
 async def test_milk_and_hot_water_states_count_as_dispensing():
     device = make_device()
 
@@ -125,6 +144,7 @@ async def test_sensor_reflects_the_device():
 async def run_tests():
     await test_percentage_is_parsed_from_byte_11()
     await test_ready_with_progress_counts_as_dispensing()
+    await test_finished_drink_is_not_dispensing()
     await test_milk_and_hot_water_states_count_as_dispensing()
     await test_coffee_and_milk_delivery_count_as_dispensing()
     await test_steam_counts_maintenance_does_not()

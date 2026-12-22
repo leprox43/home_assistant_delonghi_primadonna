@@ -70,6 +70,13 @@ class DeviceNotVisible(BleakError):
 
 START_BYTE = 0xD0
 
+# Sub-states of machine state 7 that are not a dispense. 0 is idle. 13 is
+# "dispensing complete" for the app (BrewBeveragesViewModel.E(), the
+# icn_dispensing_complete icon). 14 is not in the app; it was captured as
+# the frame after a finished or cancelled drink, with 100 % progress
+# (DEBUG_NOTES.md), so it is treated the same way.
+SUBSTATE_NOT_DISPENSING = (0, 13, 14)
+
 
 @dataclass
 class MonitorData:
@@ -860,7 +867,10 @@ class DelongiPrimadonna:
         # progress but are deliberately not counted as dispensing.
         self.is_dispensing = (
             monitor_data.status in (5, 10, 11, 16, 17)
-            or (monitor_data.status == 7 and monitor_data.sub_status != 0)
+            or (
+                monitor_data.status == 7
+                and monitor_data.sub_status not in SUBSTATE_NOT_DISPENSING
+            )
         )
         self.dispensing_percentage = (
             monitor_data.percentage if self.is_dispensing else 0
