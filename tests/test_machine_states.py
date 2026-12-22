@@ -138,6 +138,20 @@ async def test_other_alarms_still_override_the_state():
     assert status_with_alarms(0, 1 << 2)[0] == "descale_alarm"
 
 
+async def test_v1_frames_carry_no_switches():
+    """MonitorData.g() is null for v1: bytes 9-10 are not switches."""
+    data = bytearray(16)
+    data[0], data[1], data[2] = 0xD0, 0x0E, 0x70
+    data[8] = 7
+    data[9] = 0xFF
+    data[10] = 0xFF
+    parsed = parse_monitor_data(bytes(data))
+
+    assert parsed.switches == 0
+    assert parsed.status == 7
+    assert parsed.sub_status == 0xFF
+
+
 async def run_tests():
     await test_measured_states()
     await test_off_and_heating_are_not_reported_as_ready()
@@ -148,6 +162,7 @@ async def run_tests():
     await test_alarm_bits_the_app_ignores_do_not_set_the_status()
     await test_maintenance_reminders_do_not_hide_ready_or_dispensing()
     await test_other_alarms_still_override_the_state()
+    await test_v1_frames_carry_no_switches()
     print("[SUCCESS] Machine states verified.")
 
 

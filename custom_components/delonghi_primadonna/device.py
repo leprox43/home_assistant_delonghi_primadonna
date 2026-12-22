@@ -144,9 +144,9 @@ def parse_monitor_data(data: bytes) -> MonitorData | None:
         if len(data) < 11:
             return None
 
-        # Switches: Bytes 9, 10
-        # Based on MonitorData.g(): bArr[9] + (bArr[10] << 8)
-        switches = data[9] + (data[10] << 8)
+        # Switches: none. MonitorData.g() returns null in the app for v1
+        # frames, and byte 9 is the sub-state.
+        switches = 0
 
         # Alarms: Bytes 4, 5
         # Based on MonitorData.b(): bArr[4] + (bArr[5] << 8)
@@ -158,10 +158,6 @@ def parse_monitor_data(data: bytes) -> MonitorData | None:
 
         # SubStatus: Byte 9
         # Based on MonitorData.e(): bArr[9]
-        # Note: Byte 9 is also used for switches low byte?
-        # MonitorData.g (Switches) uses 9, 10.
-        # MonitorData.e (SubState/Aux) uses 9.
-        # We will extract it as sub_status anyway.
         sub_status = data[9]
 
         # Nozzle State: a() returns -1 for v1.
