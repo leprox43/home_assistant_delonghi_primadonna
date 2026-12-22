@@ -902,7 +902,7 @@ class DelongiPrimadonna:
                     'notification_id': f'{self.mac}_err_{uuid.uuid4()}',
                 },
             )
-        _LOGGER.info('Event triggered: %s', event_data)
+        _LOGGER.debug('Event triggered: %s', event_data)
 
     @staticmethod
     def _has_valid_crc(packet: bytes) -> bool:
@@ -1043,7 +1043,7 @@ class DelongiPrimadonna:
         hex_value = hexlify(value, ' ')
 
         if self._device_status != hex_value:
-            _LOGGER.info(
+            _LOGGER.debug(
                 'Received data: %s from %s',
                 hex_value,
                 sender
@@ -1456,7 +1456,7 @@ class DelongiPrimadonna:
                     crc_bytes = crc.to_bytes(2, byteorder='big')
                     message_to_send[-2] = crc_bytes[0]
                     message_to_send[-1] = crc_bytes[1]
-                    _LOGGER.info(
+                    _LOGGER.debug(
                         'Send command: %s',
                         hexlify(bytearray(message_to_send), " ")
                     )

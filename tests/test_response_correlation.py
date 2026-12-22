@@ -251,6 +251,22 @@ async def test_matching_statistics_command_returns_true():
     assert device._expected_statistics_start is None
 
 
+async def test_per_frame_logs_are_debug_only(caplog):
+    device = make_device()
+    # _device_status differs from the frame, so "Received data" is logged
+    device._client = RespondingFakeClient(device, LOG_PACKET)
+    device._connect = fake_connect
+    device._event_trigger = no_event
+
+    with caplog.at_level("DEBUG", logger=device_module.__name__):
+        await device.send_command(statistics_message(), retries=1)
+
+    messages = [(r.levelname, r.getMessage()) for r in caplog.records]
+    assert any(m.startswith("Send command") for _, m in messages)
+    assert any(m.startswith("Received data") for _, m in messages)
+    assert all(level == "DEBUG" for level, _ in messages)
+
+
 async def test_matching_sparse_statistics_command_returns_true():
     device = make_device()
     device._device_status = hexlify(SPARSE_111_PACKET, " ")
