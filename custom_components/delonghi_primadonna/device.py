@@ -53,6 +53,9 @@ _LOGGER = logging.getLogger(__name__)
 STATUS_UPDATE_INTERVAL = 25
 # Seconds between two reads of the settings parameters.
 SETTINGS_INTERVAL = 300
+# Pause before a command is resent after the machine answered "busy"
+# (0xE1); the app waits 100 ms (C2442d in APK v4.9.6).
+BUSY_RETRY_DELAY = 0.1
 # Longest a status request may take before it is abandoned, so a BLE call
 # that never returns cannot block every later poll.
 STATUS_UPDATE_TIMEOUT = 20
@@ -306,6 +309,7 @@ def _build_stop_command(recipe_id: int) -> list[int]:
 # Byte 5 of a 0x83 beverage frame says what to do with the beverage.
 # Coffee Link sets the top bit in one untraced case, so mask it off.
 BEVERAGE_TRIGGER_START = 0x01
+BEVERAGE_TRIGGER_SAVE = 0x00
 
 
 def _is_beverage_start(frame) -> bool:
@@ -415,6 +419,8 @@ class DelongiPrimadonna:
         self._response_event = None
         self._expected_statistics_start: int | None = None
         self._last_response: bytes | None = None
+        self._busy_reply = False
+        self._last_beverage_trigger: int | None = None
         self.statistics: dict[int, int | float] = {}
         self._last_stats_request = 0.0
         self._stats_lock = asyncio.Lock()
@@ -920,8 +926,19 @@ class DelongiPrimadonna:
                 )
         elif answer_id in (0x95, 0xD2):
             self._handle_parameter_data(value)
+        elif answer_id in (0x83, 0x90, 0xE2):
+            self._check_acknowledgement(answer_id, value)
 
         if (
+            answer_id == 0xE1
+            and self._response_event is not None
+            and not self._response_event.is_set()
+        ):
+            # Busy: not the reply to anything. Wake the sender so it can
+            # resend, but do not let it count as an answer.
+            self._busy_reply = True
+            self._response_event.set()
+        elif (
             self._response_event is not None
             and not self._response_event.is_set()
         ):
@@ -944,6 +961,40 @@ class DelongiPrimadonna:
             await self._event_trigger(value)
 
         self._device_status = hex_value
+
+    def _check_acknowledgement(self, answer_id: int, value: bytes) -> None:
+        """Log a warning when the machine reports that it refused a command.
+
+        Layouts from the app's answer dispatcher (C2442d.L()):
+        0x83 byte 4 is the save result and byte 5 the prepare result, 0 is
+        success; 0x90 carries the parameter id in bytes 4-5 and the result
+        in byte 6; 0xE2 carries the result in byte 4.
+        """
+        if answer_id == 0x83 and len(value) > 5:
+            saved, prepared = value[4] == 0, value[5] == 0
+            _LOGGER.debug('Beverage answer: saved=%s prepared=%s',
+                          saved, prepared)
+            # A start is judged on the prepare result and a save on the
+            # save result; a stop answers with neither, so it is not judged.
+            trigger = self._last_beverage_trigger
+            if (trigger == BEVERAGE_TRIGGER_START and not prepared) or (
+                trigger == BEVERAGE_TRIGGER_SAVE and not saved
+            ):
+                _LOGGER.warning(
+                    'The machine refused the beverage command: %s',
+                    hexlify(value, ' '),
+                )
+        elif answer_id == 0x90 and len(value) > 6 and value[6] != 0:
+            _LOGGER.warning(
+                'The machine refused to write parameter 0x%02x: %s',
+                (value[4] << 8) | value[5],
+                hexlify(value, ' '),
+            )
+        elif answer_id == 0xE2 and len(value) > 4 and value[4] != 0:
+            _LOGGER.warning(
+                'The machine refused to set the clock: %s',
+                hexlify(value, ' '),
+            )
 
     def _handle_monitor_data(
         self, monitor_data: MonitorData, answer_id: int, raw_packet: bytes
@@ -1260,6 +1311,9 @@ class DelongiPrimadonna:
         only meaningful for 0xA2; ``get_statistics`` is its sole consumer.
         Do not treat True as an acknowledgement for other commands without
         adding per-answer-id correlation first (see PR #255).
+
+        A "busy" answer (0xE1) is not a reply: the command is resent after
+        a short pause, within the same attempts as a failed write.
         """
         async with self._lock:
             message_to_send = copy.deepcopy(message)
@@ -1278,6 +1332,11 @@ class DelongiPrimadonna:
                     )
 
                     self._response_event = asyncio.Event()
+                    self._busy_reply = False
+                    if len(message_to_send) > 5 and message_to_send[2] == 0x83:
+                        self._last_beverage_trigger = (
+                            message_to_send[5] & 0x7F
+                        )
                     if (
                         len(message_to_send) > 5
                         and message_to_send[2] == 0xA2
@@ -1329,6 +1388,21 @@ class DelongiPrimadonna:
                     finally:
                         self._response_event = None
                         self._expected_statistics_start = None
+
+                    if self._busy_reply:
+                        # The machine is busy and has not taken the command,
+                        # so resending is safe, as the app does. It uses
+                        # one of the attempts.
+                        self._busy_reply = False
+                        last_error = 'the machine reported busy'
+                        _LOGGER.debug(
+                            'The machine is busy, resending the %s command '
+                            '(attempt %d)',
+                            describe_command(message_to_send),
+                            attempt + 1,
+                        )
+                        await asyncio.sleep(BUSY_RETRY_DELAY)
+                        continue
 
                     return response_received
                 except BleakError as error:
