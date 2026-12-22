@@ -79,6 +79,12 @@
       },
       "chocolate_container": {
         "name": "Schokoladenbehälter"
+      },
+      "cup_warmer": {
+        "name": "Tassenwärmer"
+      },
+      "auto_start": {
+        "name": "Automatischer Start"
       }
     },
     "text": {

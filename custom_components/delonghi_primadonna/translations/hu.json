@@ -76,6 +76,12 @@
       },
       "chocolate_container": {
         "name": "Csokoládétartály"
+      },
+      "cup_warmer": {
+        "name": "Csészemelegítő"
+      },
+      "auto_start": {
+        "name": "Automatikus indítás"
       }
     },
     "text": {

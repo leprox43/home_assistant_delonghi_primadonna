@@ -79,6 +79,12 @@
             },
             "chocolate_container": {
                 "name": "Chocolate container"
+            },
+            "cup_warmer": {
+                "name": "Cup warmer"
+            },
+            "auto_start": {
+                "name": "Auto start"
             }
         },
         "text": {

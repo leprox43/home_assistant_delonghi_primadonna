@@ -76,6 +76,12 @@
       },
       "chocolate_container": {
         "name": "Réservoir à chocolat"
+      },
+      "cup_warmer": {
+        "name": "Chauffe-tasses"
+      },
+      "auto_start": {
+        "name": "Démarrage automatique"
       }
     },
     "text": {

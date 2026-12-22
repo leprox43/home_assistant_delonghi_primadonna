@@ -76,6 +76,12 @@
       },
       "chocolate_container": {
         "name": "Pojemnik na czekoladę"
+      },
+      "cup_warmer": {
+        "name": "Podgrzewacz filiżanek"
+      },
+      "auto_start": {
+        "name": "Automatyczny start"
       }
     },
     "text": {

@@ -11,6 +11,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .base_entity import DelonghiDeviceEntity
 from .const import DOMAIN
 from .device import DelongiPrimadonna
+from .model import get_machine_model
 
 
 async def async_setup_entry(
@@ -21,12 +22,32 @@ async def async_setup_entry(
     """Register binary sensor entities for a config entry."""
 
     delongh_device: DelongiPrimadonna = hass.data[DOMAIN][entry.unique_id]
+    model = get_machine_model(delongh_device.product_code)
+
+    # Only machines whose catalog entry has the setting get its sensor
+    setting_sensors = []
+    if model and model.cup_warmer_settings:
+        setting_sensors.append(
+            DelongiPrimadonnaSettingSensor(
+                delongh_device, hass, 'cup_warmer', 'cup_warmer',
+                'mdi:coffee-maker-outline',
+            )
+        )
+    if model and model.auto_start_settings:
+        setting_sensors.append(
+            DelongiPrimadonnaSettingSensor(
+                delongh_device, hass, 'auto_start', 'auto_start',
+                'mdi:timer-play-outline',
+            )
+        )
+
     async_add_entities(
         [
             DelongiPrimadonnaDescaleSensor(delongh_device, hass),
             DelongiPrimadonnaFilterSensor(delongh_device, hass),
             DelongiPrimadonnaEnabledSensor(delongh_device, hass),
             DelongiPrimadonnaDispensingSensor(delongh_device, hass),
+            *setting_sensors,
             DelongiPrimadonnaPresenceSensor(
                 delongh_device, hass, 'milk_carafe',
                 'milk_carafe_present', 'mdi:cup-water',
@@ -191,3 +212,40 @@ class DelongiPrimadonnaPresenceSensor(
     def is_on(self) -> bool | None:
         """Return True while the accessory is in place."""
         return getattr(self.device, self._device_attribute)
+
+
+class DelongiPrimadonnaSettingSensor(
+    DelonghiDeviceEntity, BinarySensorEntity
+):
+    """Read-only view of a bit of the settings parameter (0x3f).
+
+    Only created for machines whose catalog entry declares the setting.
+    The value is unknown until the parameter has been read.
+    """
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        device: DelongiPrimadonna,
+        hass: HomeAssistant,
+        translation_key: str,
+        switch_attribute: str,
+        icon: str,
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(device, hass)
+        self._attr_unique_id = f'{device.mac}_{translation_key}'
+        self._attr_translation_key = translation_key
+        self._attr_icon = icon
+        self._switch_attribute = switch_attribute
+
+    async def async_update(self) -> None:
+        """Refresh the settings parameter from the device."""
+        if self.device.connected:
+            await self.device.update_switches()
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return the state read back from the device."""
+        return getattr(self.device.switches, self._switch_attribute)

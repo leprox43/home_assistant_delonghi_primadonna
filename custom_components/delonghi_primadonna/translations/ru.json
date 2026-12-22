@@ -76,6 +76,12 @@
       },
       "chocolate_container": {
         "name": "Контейнер для шоколада"
+      },
+      "cup_warmer": {
+        "name": "Подогрев чашек"
+      },
+      "auto_start": {
+        "name": "Автозапуск"
       }
     },
     "text": {

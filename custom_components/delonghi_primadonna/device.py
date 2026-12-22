@@ -41,7 +41,8 @@ from .const import (ALARM_BITS_IGNORED_BY_APP, ALARM_BITS_MAINTENANCE,
                     MACHINE_STATUS, NAME_CHARACTERISTIC, NOZZLE_STATE,
                     PARAM_AUTO_POWER_OFF, PARAM_SWITCHES, PARAM_WATER_HARDNESS,
                     PARAM_WATER_TEMPERATURE, START_COFFEE, STEAM_OFF, STEAM_ON,
-                    SWITCH_BIT_CUP_LIGHT, SWITCH_BIT_ENERGY_SAVE,
+                    SWITCH_BIT_AUTO_START_OFF, SWITCH_BIT_CUP_LIGHT,
+                    SWITCH_BIT_CUP_WARMER, SWITCH_BIT_ENERGY_SAVE,
                     SWITCH_BIT_SOUNDS, WATER_SHORTAGE, WATER_TANK_DETACHED)
 from .machine_switch import MachineSwitch, is_switch_set, parse_switches
 from .model import get_machine_model
@@ -264,6 +265,9 @@ class DeviceSwitches:
         self.cup_light = False
         self.filter = False
         self.is_on = False
+        # Read-only bits of the settings parameter; None until it is read
+        self.cup_warmer: bool | None = None
+        self.auto_start: bool | None = None
 
 
 # Longest frame the machine accepts in one write; see send_command
@@ -722,6 +726,8 @@ class DelongiPrimadonna:
         self.switches.cup_light = bool(raw & SWITCH_BIT_CUP_LIGHT)
         self.switches.sounds = bool(raw & SWITCH_BIT_SOUNDS)
         self.switches.energy_save = bool(raw & SWITCH_BIT_ENERGY_SAVE)
+        self.switches.cup_warmer = bool(raw & SWITCH_BIT_CUP_WARMER)
+        self.switches.auto_start = not raw & SWITCH_BIT_AUTO_START_OFF
         _LOGGER.debug('Settings parameter 0x3f = 0x%02x', raw)
 
     async def update_switches(self) -> None:

@@ -76,6 +76,12 @@
       },
       "chocolate_container": {
         "name": "チョコレートコンテナ"
+      },
+      "cup_warmer": {
+        "name": "カップウォーマー"
+      },
+      "auto_start": {
+        "name": "自動起動"
       }
     },
     "text": {

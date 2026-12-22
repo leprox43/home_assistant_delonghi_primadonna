@@ -76,6 +76,12 @@
       },
       "chocolate_container": {
         "name": "Contenitore cioccolato"
+      },
+      "cup_warmer": {
+        "name": "Scaldatazze"
+      },
+      "auto_start": {
+        "name": "Accensione automatica"
       }
     },
     "text": {

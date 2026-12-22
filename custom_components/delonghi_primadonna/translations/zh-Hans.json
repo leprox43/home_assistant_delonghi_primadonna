@@ -76,6 +76,12 @@
       },
       "chocolate_container": {
         "name": "巧克力容器"
+      },
+      "cup_warmer": {
+        "name": "暖杯器"
+      },
+      "auto_start": {
+        "name": "自动启动"
       }
     },
     "text": {

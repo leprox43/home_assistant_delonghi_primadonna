@@ -259,6 +259,12 @@ PARAM_AUTO_POWER_OFF = 0x3E  # index of POWER_OFF_OPTIONS, 0-4
 SWITCH_BIT_SOUNDS = 0x04
 SWITCH_BIT_CUP_LIGHT = 0x08
 SWITCH_BIT_ENERGY_SAVE = 0x10
+# Read-only for now: writing them is untested on machines that have the
+# feature (the write path keeps them through _switches_raw).
+SWITCH_BIT_CUP_WARMER = 0x20
+# Auto start is inverted: enabled while the bit is clear
+# (Parameter.f() in APK v4.9.6).
+SWITCH_BIT_AUTO_START_OFF = 0x01
 
 BYTES_STATISTICS_COMMAND = [
     0x0d, 0x08, 0xa2, 0x0f, 0x00, 0x64,

@@ -76,6 +76,12 @@
       },
       "chocolate_container": {
         "name": "Recipient de ciocolată"
+      },
+      "cup_warmer": {
+        "name": "Încălzitor de căni"
+      },
+      "auto_start": {
+        "name": "Pornire automată"
       }
     },
     "text": {

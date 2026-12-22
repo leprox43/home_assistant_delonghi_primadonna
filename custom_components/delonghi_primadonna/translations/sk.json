@@ -76,6 +76,12 @@
       },
       "chocolate_container": {
         "name": "Nádoba na čokoládu"
+      },
+      "cup_warmer": {
+        "name": "Ohrievač šálok"
+      },
+      "auto_start": {
+        "name": "Automatický štart"
       }
     },
     "text": {
