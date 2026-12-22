@@ -331,3 +331,86 @@ integration only speaks BLE and keeps 4.
 
 Not proposed: milk cleaning id change (111 is measured correct on Dinamica
 Plus), clock / auto-on timer, bean system, name writes, v1 alarm bytes 6-7.
+
+---
+
+## 9. Issues found in Home Assistant logs
+
+Not an APK comparison: these come from the Home Assistant logs of a Dinamica
+Plus ECAM 370.85.SB running the integration as it was on `master`, covering
+2026-12-16 to 2026-12-22. Findings marked **Measured**.
+
+### 9.1 Statistics timeouts — **Measured**
+
+`update_statistics` runs at most every 60 s and sends five requests in
+sequence (100 x10, 110 x10, 3000 x10, 3017 x10, 3077 x4). The log has 1013
+"Timeout waiting for a reply to the statistics command" warnings. Each one
+waited the generic 10 s with the BLE lock held, and the first timeout aborted
+the whole sequence (`if not await ...: return`).
+
+Correlated with the machine state (0x75 byte 9) on 2026-12-22, timeouts per
+requests sent:
+
+| Range | Standby (state 0) | Ready (state 7) |
+|---|---|---|
+| 100 | 20 / 205 | 4 / 168 |
+| 110 | 102 / 185 | 2 / 164 |
+| 3000 | 13 / 83 | 1 / 163 |
+| 3017 | 70 / 70 (never answers) | 20 / 162 |
+| 3077 | never reached | 2 / 142 |
+
+Good replies arrive in about 200 ms. In standby the counters cannot change,
+so polling there only costs BLE time. Even when ready, 3017 fails about 12 %
+of the time.
+
+On this model ids 3077-3080 do not exist: the machine answers with ids
+23000-23003 (the first id of a reply is the next existing id). This is
+harmless and not special-cased.
+
+### 9.2 "Update of switch.…_energy_save_mode is taking over 10 seconds" — **Measured**
+
+582 warnings. `SettingsBackedSwitch.async_update` awaited `update_switches()`,
+whose `send_command` waits for the shared BLE lock, held by a statistics
+request in its 10 s timeout (9.1). The settings read-back of 4.2
+(`update_settings`, from the selects) and the switches sensor had the same
+shape.
+
+### 9.3 INFO noise — **Measured**
+
+`device.py` logged every sent command, every changed received frame and every
+event at INFO: about 17,000 lines. Connect/disconnect (9 lines), beverage
+starts and the discovery line are rare and useful and stay at INFO.
+
+### 9.4 Not caused by the integration
+
+- **Bluetooth adapter missing** on 2026-12-16 (hci0 gone): host side, nothing
+  to fix here; the integration already logged it and reconnected later.
+- **Duplicated BLE notification chunks** on 2026-12-17, which made frames
+  fail the CRC check and be discarded. Not seen again since 2026-12-19 and
+  not reproduced, so **not fixed**. If it comes back, the first suspect is
+  the adapter / proxy delivering a notification twice.
+- **Supervisor shutdown errors** while Home Assistant stopped: Supervisor and
+  host, unrelated to the integration.
+
+### 9.5 Fixes
+
+| Issue | Commit |
+|---|---|
+| 9.1 | `Poll statistics only while the machine is on, skip unanswered ranges` |
+| 9.2 | `Read the settings in the background instead of inside entity updates` |
+| 9.3 | `Log every command, frame and event at DEBUG instead of INFO` |
+
+What they do:
+
+- Statistics are not polled while the latest monitor frame says the machine is
+  off, except for one full read when none has been read yet. Waking up lifts
+  the 60 s throttle so the first read after it is immediate.
+- A range without a reply is skipped; the sequence goes on.
+- Statistics wait 3 s for a reply instead of 10 s (only 0xA2; other commands
+  keep 10 s).
+- One unanswered range is logged at DEBUG; a WARNING is logged only when a
+  whole cycle got no reply.
+- Entities call `schedule_switches_update` / `schedule_settings_update`: the
+  existing throttled reads run as one background task owned by the device,
+  cancelled on unload with the status and statistics tasks.
+- Per-command, per-frame and per-event logs are DEBUG.
