@@ -435,6 +435,12 @@ class DelongiPrimadonna:
             machine.image_url if machine and machine.image_url
             else DEFAULT_IMAGE_URL
         )
+        # Striker machines (the app's EcamMachine.c(), the catalog's
+        # appModelId) send a 22-byte profile slot instead of 21. None of
+        # them is BLE-only today, so none is in the config flow's list.
+        self._is_striker = 'striker' in (
+            (machine.appModelId if machine else None) or ''
+        ).lower()
         self._n_profiles = (
             machine.nProfiles
             if machine and machine.nProfiles
@@ -448,6 +454,8 @@ class DelongiPrimadonna:
             pid: AVAILABLE_PROFILES.get(pid, f"Profile {pid}")
             for pid in range(1, self._n_profiles + 1)
         }
+        # Icon id of each profile, as read from the machine
+        self.profile_icons: dict[int, int] = {}
         self.active_profile_id: int | None = None
         self.profiles = list(self._profiles.values())
         self._profiles_loaded = False
@@ -871,13 +879,19 @@ class DelongiPrimadonna:
         elif answer_id == 0xA4:
             parsed = {}
             try:
-                parsed = self._parse_profile_response(
-                    list(value)
-                )
+                parsed = self._parse_profile_slots(list(value))
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Failed to parse profile response: %s", err)
             if parsed:
-                self._profiles.update(parsed)
+                self._profiles.update(
+                    {pid: name for pid, (name, _) in parsed.items()}
+                )
+                self.profile_icons.update(
+                    {
+                        pid: icon for pid, (_, icon) in parsed.items()
+                        if icon is not None
+                    }
+                )
             _LOGGER.debug(
                 "Available profiles: %s",
                 self._profiles
@@ -999,26 +1013,33 @@ class DelongiPrimadonna:
                 raw_packet, MachineSwitch.CIOCCO_TANK
             )
 
-    def _parse_profile_response(
+    def _parse_profile_slots(
         self,
         data: list[int],
-    ) -> dict[int, str]:
-        """Parse profile names sent by the machine."""
+    ) -> dict[int, tuple[str, int | None]]:
+        """Parse the profile slots: {id: (name, icon id)}.
+
+        Slots without a name are left out, the icon id of a slot that is
+        cut short by the end of the frame is None.
+        """
 
         b = bytes(data)
         if len(b) < 4 or b[0] != 0xD0:
             raise ValueError("Wrong start byte")
 
-        profiles: dict[int, str] = {}
+        slots: dict[int, tuple[str, int | None]] = {}
         NAME_SIZE = 20
-        NAME_OFFSET = 1
         NAME_HEADER = 4
+        # A slot is the name, an icon byte and, on striker machines, a mug
+        # byte (K0 against J0 in C2442d of APK v4.9.6)
+        slot_size = NAME_SIZE + (2 if self._is_striker else 1)
         idx = NAME_HEADER
         for profile_index in range(1, self._n_profiles + 1):
             if idx + NAME_SIZE > len(b):
                 break
             raw = b[idx:idx + NAME_SIZE]
-            idx += NAME_SIZE + NAME_OFFSET
+            icon = b[idx + NAME_SIZE] if idx + NAME_SIZE < len(b) else None
+            idx += slot_size
             # Names are UTF-16-BE and NUL-terminated inside their slot.
             # Cut at the terminator instead of decoding the padding, which
             # is what produced the UnicodeDecodeError on the whole reply.
@@ -1031,8 +1052,18 @@ class DelongiPrimadonna:
             if not name:
                 # An empty slot says nothing about the ones after it.
                 continue
-            profiles.setdefault(profile_index, name)
-        return profiles
+            slots.setdefault(profile_index, (name, icon))
+        return slots
+
+    def _parse_profile_response(
+        self,
+        data: list[int],
+    ) -> dict[int, str]:
+        """Parse profile names sent by the machine."""
+        return {
+            pid: name
+            for pid, (name, _) in self._parse_profile_slots(data).items()
+        }
 
     async def power_on(self) -> None:
         """Turn the device on."""

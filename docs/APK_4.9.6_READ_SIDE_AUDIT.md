@@ -265,9 +265,17 @@ bytes UTF-16 name + icon byte), as the APK does on BLE (`J0`,
 (`:590-624`) with a **22-byte** stride (name + icon + mug byte). The icon byte
 is dropped by the integration.
 
-**Proposal:** use a 22-byte stride when the machine type (from
-`MachinesModels.json`) contains `striker`, and keep the icon id in the
-parsed profile data.
+The app decides with `z7/s.java:80-83` `r()`, which tests whether
+`EcamMachine.c()` contains `striker`. `c()` is the catalog's **`appModelId`**
+(`EcamMachine.java:218`), not its `type` (no `type` contains "striker"; the
+catalog has 20 entries with `appModelId` `STRIKER_*`). All of them are
+`Wi-Fi` or `NC` machines, and the config flow only offers `BT` ones, so no
+selectable machine is affected today. The profile header is also 6 bytes
+instead of 4 for Wi-Fi connections in the app (`J0`/`K0`: `i9`); the
+integration only speaks BLE and keeps 4.
+
+**Proposal:** use a 22-byte stride when the catalog `appModelId` contains
+`striker`, and keep the icon id in the parsed profile data.
 
 ---
 
