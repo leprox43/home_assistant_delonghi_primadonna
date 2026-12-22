@@ -22,7 +22,8 @@ from homeassistant.components import bluetooth
 from homeassistant.const import CONF_MAC, CONF_MODEL, CONF_NAME
 from homeassistant.core import HomeAssistant
 
-from .const import (AMERICANO_OFF, AMERICANO_ON, AVAILABLE_PROFILES,
+from .const import (ALARM_BITS_IGNORED_BY_APP, ALARM_BITS_MAINTENANCE,
+                    AMERICANO_OFF, AMERICANO_ON, AVAILABLE_PROFILES,
                     BASE_COMMAND, BEVERAGE_NONE, BYTES_AUTOPOWEROFF_COMMAND,
                     BYTES_LOAD_PROFILES, BYTES_LOAD_SWITCHES, BYTES_POWER,
                     BYTES_POWER_OFF, BYTES_STATISTICS_COMMAND,
@@ -885,17 +886,27 @@ class DelongiPrimadonna:
         # Alarm bitmask — feeds the Descale binary sensor (bit 2)
         self.service = monitor_data.alarms
 
-        # Display status: show first active alarm, or machine state
-        if monitor_data.alarms > 0:
-            for i in range(32):
-                if (monitor_data.alarms >> i) & 1:
-                    self.status = DEVICE_STATUS.get(i, 'unknown_alarm')
-                    break
+        # Display status: the first alarm the app would show, or the
+        # machine state. self.service above keeps every bit.
+        machine_status = MACHINE_STATUS.get(
+            monitor_data.status,
+            f"State {monitor_data.status}"
+        )
+        shown = [
+            bit for bit in range(32)
+            if (monitor_data.alarms >> bit) & 1
+            and bit not in ALARM_BITS_IGNORED_BY_APP
+        ]
+        # Maintenance reminders alone do not hide a ready or dispensing
+        # machine; any other alarm still overrides the state.
+        only_reminders = all(bit in ALARM_BITS_MAINTENANCE for bit in shown)
+        if shown and not (
+            only_reminders
+            and (monitor_data.status == 7 or self.is_dispensing)
+        ):
+            self.status = DEVICE_STATUS.get(shown[0], 'unknown_alarm')
         else:
-            self.status = MACHINE_STATUS.get(
-                monitor_data.status,
-                f"State {monitor_data.status}"
-            )
+            self.status = machine_status
 
         # Active switches (v2 only; v1 uses different byte offsets)
         if answer_id == 0x75:

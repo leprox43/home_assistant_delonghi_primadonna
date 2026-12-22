@@ -96,6 +96,20 @@ DEVICE_STATUS = {
     99: "unknown_alarm",
 }
 
+# Alarm bits the official app drops from the monitor frame
+# (MonitorDataV2.b() skips every bit that m6/l.a() maps to IGNORE_ALARM in
+# APK v4.9.6). Bit 13 (tank_is_in_position) was seen in a real capture, so
+# the status sensor would show an alarm the app never shows.
+ALARM_BITS_IGNORED_BY_APP = frozenset(
+    {7, 10, 13, 16, 20, 21, 23, 24, 26, 27, 28, 29, 30, 31}
+)
+
+# Maintenance reminders: descale (2), replace filter (3), clean knob (14).
+# The app does not let them hide a ready or brewing machine
+# (AbstractC2443e), they have their own entities, and DEBUG_NOTES.md notes
+# that bit 14 stays set after every milk drink.
+ALARM_BITS_MAINTENANCE = frozenset({2, 3, 14})
+
 MACHINE_STATUS = {
     0: "turned_off",
     1: "heating",
