@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "Activat"
+      },
+      "milk_carafe": {
+        "name": "Carafă de lapte"
+      },
+      "chocolate_container": {
+        "name": "Recipient de ciocolată"
       }
     },
     "text": {

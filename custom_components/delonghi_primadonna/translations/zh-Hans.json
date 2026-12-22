@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "已启用"
+      },
+      "milk_carafe": {
+        "name": "牛奶壶"
+      },
+      "chocolate_container": {
+        "name": "巧克力容器"
       }
     },
     "text": {

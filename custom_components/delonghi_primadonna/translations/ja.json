@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "有効"
+      },
+      "milk_carafe": {
+        "name": "ミルクカラフェ"
+      },
+      "chocolate_container": {
+        "name": "チョコレートコンテナ"
       }
     },
     "text": {

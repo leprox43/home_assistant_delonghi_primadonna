@@ -73,6 +73,12 @@
       },
       "enabled": {
         "name": "Aktiviert"
+      },
+      "milk_carafe": {
+        "name": "Milchbehälter"
+      },
+      "chocolate_container": {
+        "name": "Schokoladenbehälter"
       }
     },
     "text": {

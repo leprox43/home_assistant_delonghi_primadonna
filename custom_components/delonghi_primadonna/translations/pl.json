@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "Włączone"
+      },
+      "milk_carafe": {
+        "name": "Karafka na mleko"
+      },
+      "chocolate_container": {
+        "name": "Pojemnik na czekoladę"
       }
     },
     "text": {

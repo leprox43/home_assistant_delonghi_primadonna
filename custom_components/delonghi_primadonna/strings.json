@@ -73,6 +73,12 @@
             },
             "enabled": {
                 "name": "Enabled"
+            },
+            "milk_carafe": {
+                "name": "Milk carafe"
+            },
+            "chocolate_container": {
+                "name": "Chocolate container"
             }
         },
         "text": {

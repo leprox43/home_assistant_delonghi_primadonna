@@ -42,7 +42,7 @@ from .const import (ALARM_BITS_IGNORED_BY_APP, ALARM_BITS_MAINTENANCE,
                     PARAM_SWITCHES, START_COFFEE, STEAM_OFF, STEAM_ON,
                     SWITCH_BIT_CUP_LIGHT, SWITCH_BIT_ENERGY_SAVE,
                     SWITCH_BIT_SOUNDS, WATER_SHORTAGE, WATER_TANK_DETACHED)
-from .machine_switch import MachineSwitch, parse_switches
+from .machine_switch import MachineSwitch, is_switch_set, parse_switches
 from .model import get_machine_model
 
 _LOGGER = logging.getLogger(__name__)
@@ -361,6 +361,12 @@ class DelongiPrimadonna:
         self.status = 'ready'
         self.switches = DeviceSwitches()
         self.active_switches: list[MachineSwitch] = []
+        # Presence of the milk carafe and the chocolate container. Only
+        # 0x75 frames carry them, so they stay None (unknown) until one
+        # arrives. A set bit means present (AbstractC2443e raises the
+        # "insert carafe" alert when it is clear).
+        self.milk_carafe_present: bool | None = None
+        self.chocolate_container_present: bool | None = None
         self.sync_time = False
         self.is_dispensing = False
         self.dispensing_percentage = 0
@@ -911,6 +917,12 @@ class DelongiPrimadonna:
         # Active switches (v2 only; v1 uses different byte offsets)
         if answer_id == 0x75:
             self.active_switches = parse_switches(raw_packet)
+            self.milk_carafe_present = is_switch_set(
+                raw_packet, MachineSwitch.IFD_CARAFFE
+            )
+            self.chocolate_container_present = is_switch_set(
+                raw_packet, MachineSwitch.CIOCCO_TANK
+            )
 
     def _parse_profile_response(
         self,

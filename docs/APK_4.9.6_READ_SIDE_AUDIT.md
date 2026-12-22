@@ -151,9 +151,12 @@ shows `clean_knob` instead of `ready`.
 | 13 | DOOR_OPENED | used | used ✅ |
 | 14 | PREGROUND_DOOR_OPENED | used | used ✅ |
 
-`machine_switch.py:61-62` clears bits 2 and 9 when bit 11 is set. This rule is
-not in the APK (**Uncertain**, origin unknown). It becomes harmless once bits
-2 and 9 are no longer listed.
+`machine_switch.py:61-62` cleared bits 2 and 9 when bit 11 was set. This rule
+is not in the APK. `git log` traces it to fb37122, from a layout in which bit
+9 was the waste container and bit 11 "beans empty"; both have been remapped
+since, so it is a leftover. Bit 9 is now the chocolate container presence,
+which the rule would have hidden, so it is **removed** (bit 2 is no longer
+listed anyway).
 
 **Proposal:** stop listing bits 1, 2, 6, 7 in the active-switches sensor, and
 add two binary sensors, *Milk carafe* (bit 8) and *Chocolate container*

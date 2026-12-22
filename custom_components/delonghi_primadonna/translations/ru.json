@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "Включено"
+      },
+      "milk_carafe": {
+        "name": "Молочный кувшин"
+      },
+      "chocolate_container": {
+        "name": "Контейнер для шоколада"
       }
     },
     "text": {

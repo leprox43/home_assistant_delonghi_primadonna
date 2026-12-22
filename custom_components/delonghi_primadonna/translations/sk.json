@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "Zapnuté"
+      },
+      "milk_carafe": {
+        "name": "Karafa na mlieko"
+      },
+      "chocolate_container": {
+        "name": "Nádoba na čokoládu"
       }
     },
     "text": {

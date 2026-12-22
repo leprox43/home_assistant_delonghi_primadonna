@@ -48,14 +48,42 @@ def switch_from_bit(index: int) -> MachineSwitch:
     return _SWITCH_BIT_MAP.get(index, MachineSwitch.UNKNOWN_SWITCH)
 
 
+# The official app drops these from the list of switches it shows
+# (m6/p.java IGNORE in APK v4.9.6): the motor end stops, the low water
+# level and the coffee jug. Reporting them only produced spurious active
+# switches. Bits 8 and 9 are presence flags, exposed as their own binary
+# sensors; bit 0 follows the water spout.
+APP_IGNORED_SWITCHES = (
+    MachineSwitch.MOTOR_UP,
+    MachineSwitch.MOTOR_DOWN,
+    MachineSwitch.WATER_LEVEL_LOW,
+    MachineSwitch.COFFEE_JUG,
+)
+
+
+def _switch_mask(data: bytes) -> int:
+    """Return the 16 bit switch mask of a v2 monitor frame."""
+    return data[5] | (data[6] << 8)
+
+
+def is_switch_set(data: bytes, switch: MachineSwitch) -> bool | None:
+    """Return whether a switch is set in a v2 monitor frame.
+
+    None when the frame is too short to carry the switches.
+    """
+    if len(data) < 7:
+        return None
+    for bit, candidate in _SWITCH_BIT_MAP.items():
+        if candidate is switch:
+            return bool(_switch_mask(data) & (1 << bit))
+    return None
+
+
 def parse_switches(data: bytes) -> List[MachineSwitch]:
     """Parse switch states from a monitor mode response."""
     if len(data) < 7:
         return []
-    mask = data[5] | (data[6] << 8)
-    if data[6] & 0x08:
-        mask &= ~(1 << 2)
-        mask &= ~(1 << 9)
+    mask = _switch_mask(data)
     result: List[MachineSwitch] = []
     for bit in range(16):
         if mask & (1 << bit):
@@ -66,9 +94,16 @@ def parse_switches(data: bytes) -> List[MachineSwitch]:
                 MachineSwitch.IFD_CARAFFE,
                 MachineSwitch.CIOCCO_TANK,
                 MachineSwitch.UNKNOWN_SWITCH,
+                *APP_IGNORED_SWITCHES,
             ) and sw not in result:
                 result.append(sw)
     return result
 
 
-__all__ = ["MachineSwitch", "parse_switches", "switch_from_bit"]
+__all__ = [
+    "APP_IGNORED_SWITCHES",
+    "MachineSwitch",
+    "is_switch_set",
+    "parse_switches",
+    "switch_from_bit",
+]

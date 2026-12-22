@@ -13,7 +13,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .base_entity import DelonghiDeviceEntity
 from .const import DOMAIN
 from .device import NOZZLE_STATE, DelongiPrimadonna
-from .machine_switch import MachineSwitch
+from .machine_switch import APP_IGNORED_SWITCHES, MachineSwitch
 
 
 async def async_setup_entry(
@@ -161,10 +161,9 @@ class DelongiPrimadonnaStatusSensor(
 
 
 # Switches the user has to act on come first, so that an alert is not
-# hidden behind a switch that is set most of the time (motor_down).
+# hidden behind a switch that is set most of the time.
 SWITCH_PRIORITY = (
     MachineSwitch.WATER_TANK_ABSENT,
-    MachineSwitch.WATER_LEVEL_LOW,
     MachineSwitch.COFFEE_WASTE_CONTAINER,
     MachineSwitch.DOOR_OPENED,
     MachineSwitch.PREGROUND_DOOR_OPENED,
@@ -192,6 +191,7 @@ class DelongiPrimadonnaSwitchesSensor(
         *[s.value for s in MachineSwitch if s not in (
             MachineSwitch.IGNORE_SWITCH,
             MachineSwitch.UNKNOWN_SWITCH,
+            *APP_IGNORED_SWITCHES,
         )],
     ]
 

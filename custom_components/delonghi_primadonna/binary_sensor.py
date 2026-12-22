@@ -27,6 +27,14 @@ async def async_setup_entry(
             DelongiPrimadonnaFilterSensor(delongh_device, hass),
             DelongiPrimadonnaEnabledSensor(delongh_device, hass),
             DelongiPrimadonnaDispensingSensor(delongh_device, hass),
+            DelongiPrimadonnaPresenceSensor(
+                delongh_device, hass, 'milk_carafe',
+                'milk_carafe_present', 'mdi:cup-water',
+            ),
+            DelongiPrimadonnaPresenceSensor(
+                delongh_device, hass, 'chocolate_container',
+                'chocolate_container_present', 'mdi:chocolate',
+            ),
         ]
     )
     return True
@@ -146,3 +154,40 @@ class DelongiPrimadonnaDispensingSensor(
     def extra_state_attributes(self) -> dict:
         """Expose the dispensing progress percentage."""
         return {'percentage': self.device.dispensing_percentage}
+
+
+class DelongiPrimadonnaPresenceSensor(
+    DelonghiDeviceEntity, BinarySensorEntity
+):
+    """Presence of an optional accessory, read from the switch bits.
+
+    Not every machine has a milk carafe or a chocolate container, and a
+    machine without one keeps the bit clear, so these are disabled by
+    default. The value is unknown until a 0x75 frame arrives: v1 (0x70)
+    frames carry no switches.
+    """
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(
+        self,
+        device: DelongiPrimadonna,
+        hass: HomeAssistant,
+        translation_key: str,
+        device_attribute: str,
+        icon: str,
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(device, hass)
+        # The default unique id is built from the class name, which both
+        # instances share.
+        self._attr_unique_id = f'{device.mac}_{translation_key}'
+        self._attr_translation_key = translation_key
+        self._attr_icon = icon
+        self._device_attribute = device_attribute
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return True while the accessory is in place."""
+        return getattr(self.device, self._device_attribute)

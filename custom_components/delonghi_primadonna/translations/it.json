@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "Abilitato"
+      },
+      "milk_carafe": {
+        "name": "Caraffa del latte"
+      },
+      "chocolate_container": {
+        "name": "Contenitore cioccolato"
       }
     },
     "text": {

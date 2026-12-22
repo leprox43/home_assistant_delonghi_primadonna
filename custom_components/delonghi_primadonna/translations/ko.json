@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "활성화됨"
+      },
+      "milk_carafe": {
+        "name": "우유 카라페"
+      },
+      "chocolate_container": {
+        "name": "초콜릿 용기"
       }
     },
     "text": {

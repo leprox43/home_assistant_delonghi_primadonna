@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "Engedélyezve"
+      },
+      "milk_carafe": {
+        "name": "Tejkancsó"
+      },
+      "chocolate_container": {
+        "name": "Csokoládétartály"
       }
     },
     "text": {

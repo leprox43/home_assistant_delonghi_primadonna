@@ -70,6 +70,12 @@
       },
       "enabled": {
         "name": "Activé"
+      },
+      "milk_carafe": {
+        "name": "Carafe à lait"
+      },
+      "chocolate_container": {
+        "name": "Réservoir à chocolat"
       }
     },
     "text": {
