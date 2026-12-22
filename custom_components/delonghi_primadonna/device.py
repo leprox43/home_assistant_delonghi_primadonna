@@ -171,6 +171,27 @@ def parse_monitor_data(data: bytes) -> MonitorData | None:
     )
 
 
+def parse_parameters(data: bytes) -> dict[int, int]:
+    """Decode a parameter answer (0x95 or 0xD2) into {id: value}.
+
+    The start id is bytes 4-5; it is followed by (len - 7) / 4 consecutive
+    32-bit big-endian values whose ids increment by one
+    (C2442d.q0() in APK v4.9.6).
+    """
+    if len(data) < 12 or data[0] != START_BYTE:
+        return {}
+    start = (data[4] << 8) | data[5]
+    count = (data[1] - 7) // 4
+    # Never read past the frame, even if the length byte says more
+    count = min(count, (len(data) - 8) // 4)
+    return {
+        start + index: int.from_bytes(
+            data[6 + index * 4:10 + index * 4], byteorder='big'
+        )
+        for index in range(count)
+    }
+
+
 class BeverageEntityFeature(IntFlag):
     """Supported features of the beverage entity"""
 
@@ -376,6 +397,8 @@ class DelongiPrimadonna:
         self._last_stats_request = 0.0
         self._stats_lock = asyncio.Lock()
         self._switches_raw: int | None = None
+        # Last value read for each parameter id (0x95 / 0xD2 answers)
+        self.parameters: dict[int, int] = {}
         self._last_switches_request = 0.0
         self._statistics_task: asyncio.Task | None = None
         self._status_task: asyncio.Task | None = None
@@ -657,18 +680,25 @@ class DelongiPrimadonna:
         return hex_command
 
     def _handle_parameter_data(self, value: bytes) -> None:
-        """Handle a parameter read response (0x95).
+        """Handle a parameter read response (0x95, or 0xD2).
 
-        Layout: d0 <len> 95 0f <param_hi> <param_lo> <b3> <b2> <b1> <b0>
-        <crc16>. Parameter 0x3f carries the settings bitmask; its low
-        byte mirrors what BYTES_SWITCH_COMMAND writes.
+        Layout: d0 <len> 95 0f <param_hi> <param_lo> then one 32-bit
+        big-endian value per consecutive parameter id, then the crc16.
+        Every value is stored in ``self.parameters``. Parameter 0x3f
+        carries the settings bitmask; its low byte mirrors what
+        BYTES_SWITCH_COMMAND writes.
         """
-        if len(value) < 12:
+        parameters = parse_parameters(value)
+        if not parameters:
             return
-        param = (value[4] << 8) | value[5]
-        if param != PARAM_SWITCHES:
+        self.parameters.update(parameters)
+        _LOGGER.debug(
+            'Parameters: %s',
+            {f'0x{pid:02x}': val for pid, val in parameters.items()},
+        )
+        if PARAM_SWITCHES not in parameters:
             return
-        raw = value[9]
+        raw = parameters[PARAM_SWITCHES] & 0xFF
         self._switches_raw = raw
         self.switches.cup_light = bool(raw & SWITCH_BIT_CUP_LIGHT)
         self.switches.sounds = bool(raw & SWITCH_BIT_SOUNDS)
@@ -825,7 +855,7 @@ class DelongiPrimadonna:
                     expected_statistics_start,
                     response_start,
                 )
-        elif answer_id == 0x95:
+        elif answer_id in (0x95, 0xD2):
             self._handle_parameter_data(value)
 
         if (
