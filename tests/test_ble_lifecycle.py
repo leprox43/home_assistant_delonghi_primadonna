@@ -929,6 +929,101 @@ async def test_profiles_isolated_between_devices():
     assert make_device(FakeHass()).profiles == list(defaults.values())
 
 
+async def test_switch_update_does_not_wait_for_the_ble_lock():
+    from delonghi_primadonna.switch import DelongiPrimadonnaSoundsSwitch
+
+    hass = FakeHass()
+    device = make_device(hass)
+    device.connected = True
+    switch = DelongiPrimadonnaSoundsSwitch(device, hass)
+    sent = []
+
+    async def send_command(message, retries=3):
+        async with device._lock:
+            sent.append(message)
+        return True
+
+    device.send_command = send_command
+
+    async with device._lock:
+        # Held, as by a statistics request waiting for its reply
+        await asyncio.wait_for(switch.async_update(), timeout=1)
+        assert sent == []
+        task = device._settings_task
+        assert task is not None and not task.done()
+        assert len(hass.background_tasks) == 1
+
+        # One read in flight at a time
+        await switch.async_update()
+        assert device._settings_task is task
+
+    await task
+    assert len(sent) == 1
+
+
+async def test_select_update_does_not_wait_for_the_ble_lock():
+    from delonghi_primadonna.select import WaterHardnessSelect
+
+    hass = FakeHass()
+    device = make_device(hass)
+    device.connected = True
+    select = WaterHardnessSelect(device, hass)
+    sent = []
+
+    async def send_command(message, retries=3):
+        async with device._lock:
+            sent.append(message)
+        return True
+
+    device.send_command = send_command
+
+    async with device._lock:
+        await asyncio.wait_for(select.async_update(), timeout=1)
+        assert sent == []
+
+    await device._settings_task
+    assert len(sent) == 2
+
+    # Throttled: nothing new is scheduled right away
+    first = device._settings_task
+    await select.async_update()
+    assert device._settings_task is first
+
+
+async def test_settings_read_is_cancelled_on_unload():
+    hass = FakeHass()
+    device = make_device(hass)
+    started = asyncio.Event()
+
+    async def read():
+        started.set()
+        await asyncio.Event().wait()
+
+    device._schedule_settings_read(read, "test")
+    task = device._settings_task
+    await started.wait()
+
+    await device.cancel_settings_update()
+
+    assert device._settings_task is None
+    assert task.cancelled()
+
+
+async def test_failing_settings_read_is_contained():
+    hass = FakeHass()
+    device = make_device(hass)
+
+    async def read():
+        raise RuntimeError("boom")
+
+    device._schedule_settings_read(read, "test")
+    task = device._settings_task
+    await task
+
+    assert not task.cancelled()
+    assert task.exception() is None
+
+
 async def run_tests():
     await test_missing_device_raises_device_not_visible()
     await test_switched_off_machine_logs_no_warning()

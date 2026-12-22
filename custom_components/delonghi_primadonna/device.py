@@ -463,6 +463,7 @@ class DelongiPrimadonna:
         self._last_switches_request = 0.0
         self._statistics_task: asyncio.Task | None = None
         self._status_task: asyncio.Task | None = None
+        self._settings_task: asyncio.Task | None = None
         self._last_status_request: float | None = None
         self._initialization_task: asyncio.Task | None = None
         machine = get_machine_model(self.product_code)
@@ -600,6 +601,61 @@ class DelongiPrimadonna:
         """Cancel and wait for a pending status update."""
         task = self._status_task
         self._status_task = None
+
+        if task is None or task.done():
+            return
+
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+    def schedule_switches_update(self) -> None:
+        """Read the settings parameter 0x3f in the background when due."""
+        if time.monotonic() - self._last_switches_request < 30:
+            return
+        self._schedule_settings_read(
+            self.update_switches, "delonghi switches update"
+        )
+
+    def schedule_settings_update(self) -> None:
+        """Read hardness, temperature and auto power-off in the background."""
+        if time.monotonic() - self._last_settings_request < SETTINGS_INTERVAL:
+            return
+        self._schedule_settings_read(
+            self.update_settings, "delonghi settings update"
+        )
+
+    def _schedule_settings_read(self, read, name: str) -> None:
+        """Run a settings read outside of the entity update.
+
+        Entity updates must not wait for the BLE lock, which a statistics
+        request can hold for seconds (Home Assistant logs an update that
+        takes over 10 s). One read is in flight at a time; one that is
+        skipped is retried by the next poll.
+        """
+        task = self._settings_task
+        if task is not None and not task.done():
+            return
+
+        self._settings_task = self._hass.async_create_background_task(
+            self._run_settings_read(read), name
+        )
+
+    async def _run_settings_read(self, read) -> None:
+        """Run a managed settings read."""
+        try:
+            await read()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            _LOGGER.exception("Settings read failed")
+
+    async def cancel_settings_update(self) -> None:
+        """Cancel and wait for a pending settings read."""
+        task = self._settings_task
+        self._settings_task = None
 
         if task is None or task.done():
             return

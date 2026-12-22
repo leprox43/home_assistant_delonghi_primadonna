@@ -52,7 +52,7 @@ class SettingsBackedSelect:
     async def async_update(self) -> None:
         """Refresh the settings parameters from the device."""
         if self.device.connected:
-            await self.device.update_settings()
+            self.device.schedule_settings_update()
 
     def _option_for(self, value: int) -> str | None:
         """Return the option for a parameter value, None if unknown."""

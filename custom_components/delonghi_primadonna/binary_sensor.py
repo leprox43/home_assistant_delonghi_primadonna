@@ -243,7 +243,7 @@ class DelongiPrimadonnaSettingSensor(
     async def async_update(self) -> None:
         """Refresh the settings parameter from the device."""
         if self.device.connected:
-            await self.device.update_switches()
+            self.device.schedule_switches_update()
 
     @property
     def is_on(self) -> bool | None:
